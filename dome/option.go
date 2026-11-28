@@ -2,6 +2,8 @@ package dome
 
 import (
 	"net/textproto"
+	"slices"
+	"strings"
 
 	"github.com/benpate/data"
 	"github.com/cloudflare/ahocorasick"
@@ -24,10 +26,23 @@ func BlockKnownBadBots() Option {
 	return BlockUserAgents(AllKnownBadBots...)
 }
 
-// BlockUserAgents is a dome.Option that blocks the provided user agents.
+// BlockUserAgents is a dome.Option that blocks the provided user agents, matching each one
+// anywhere inside a request's User-Agent, in any letter case.
 func BlockUserAgents(blockedAgents ...string) Option {
 	return func(d *Dome) {
-		d.blockedUserAgents = ahocorasick.NewStringMatcher(blockedAgents)
+
+		// Store each entry once, in lower case. VerifyRequest lowers the User-Agent to match.
+		lowered := make([]string, 0, len(blockedAgents))
+
+		for _, agent := range blockedAgents {
+			agent = strings.ToLower(agent)
+
+			if !slices.Contains(lowered, agent) {
+				lowered = append(lowered, agent)
+			}
+		}
+
+		d.blockedUserAgents = ahocorasick.NewStringMatcher(lowered)
 	}
 }
 
