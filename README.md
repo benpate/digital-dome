@@ -30,52 +30,197 @@ The first argument to `dome.New()` is a required `ClientIPResolver` — a `func(
 
 ## Block AI Scrapers
 
-I've manually collected this list of AI scrapers that Digital Dome uses to protect your website. Any requests that contain any of the values below will be blocked before they reach your application. 
+Digital Dome keeps a list of AI crawlers, agents, and scrapers, and refuses any request whose `User-Agent` contains one of them before it reaches your application. Matching ignores letter case, so `GPTBot`, `gptbot`, and `GPTBOT` are the same rule.
+
+The list began as a hand-collected set and now also covers the agents tracked by the [ai.robots.txt](https://github.com/ai-robots-txt/ai.robots.txt) project. Each entry in [`KnownAIBots`](https://github.com/benpate/digital-dome/blob/main/dome/constant_userAgents.go) names the organization that operates it. Facebook's link preview fetcher (`facebookexternalhit`) and Google's search crawlers are left out on purpose, so shared links and search results keep working.
 
 In addition, since every legitimate browser includes a `User-Agent` value, requests with an empty value are also automatically blocked.
 
 ```
-Amazonbot
-anthropic-ai
+AddSearchBot
 AdsBot-Google
+AgentDataBot
+AgentTimes
+AGI Agent
+AI2Bot
+AIWebIndex
+amazon-kendra
+amazon-QBusiness
+Amazonbot
+AmazonBuyForMe
+Amzn-SearchBot
+Amzn-User
+Andibot
+Anomura
+anthropic-ai
+ApifyBot
+ApifyWebsiteContentCrawler
 Applebot
 Applebot-Extended
+Aranet-SearchBot
+atlassian-bot
+Awario
 AwarioRssBot
 AwarioSmartBot
+AzureAI-SearchBot
+bedrockbot
+bigsur.ai
+BixelBot
+Bravebot
+Brightbot
+BuddyBot
 Bytespider
+CartAI Agentic Commerce
 CCBot
+Channel3Bot
+ChatGLM-Spider
 ChatGPT
 ChatGPT-User
 Claude
-ClaudeBot
 Claude-Web
+ClaudeBot
+CledaraBot
+Cloudflare-AutoRAG
+CloudflareBrowserRenderingCrawler
+CloudVertexBot
+Codex
 cohere-ai
+cohere-training-data-crawler
+Cotoyogi
+CragCrawler
+Crawl4AI
+Crawlspace
+Cursor
 DataForSeoBot
+Datenbank Crawler
+DeepSeekBot
+Devin
 Diffbot
-FacebookExternalHit
+DuckAssistBot
+EchoboxBot
+ElevenlabsBot
+ElevenlabsCrawler
+ERNIEBot
+ExaSearchBot
+ExaUser
+Factset_spyderbot
+FirecrawlAgent
 FriendlyCrawler
+GeistHaus-PageFetcher
+Gemini-Deep-Research
+GeneralRetrievalBot
+Google-Agent
 Google-CloudVertexBot
 Google-Extended
+Google-Firebase
+Google-Gemini-CLI
+Google-GeminiNotebook
+GoogleAgent-Mariner
+GoogleAgent-URLContext
+GoogleOther
 GPTBot
+Grok Bot
+GrokAppAndroid
+GrokBot
+Haiku-SearchBot
+HarkBot
+HatchFeed
+HenkBot
+Hunyuan
+iAskBot
+iaskspider
+ICC-Crawler
 ImagesiftBot
+imageSpider
+img2dataset
+ISSCyberRiskCrawler
+kagi-fetcher
+Kangaroo Bot
+KeenableBot
+Kimi-Agent
+Kimi-SearchBot
+Kimi-User
+KimiBot
+KlaviyoAIBot
+KunatoCrawler
+laion-huggingface-processor
+LAIONDownloader
+Lightpanda
+Liner-User
+LinerBot
+Linguee Bot
+LinkupBot
 magpie-crawler
+Manus-User
 Meta-ExternalAgent
 meta-externalagent
-NewsNow
+meta-externalfetcher
+meta-webindexer
+MiniMaxAgent
+MistralAI-Index
+MistralAI-Training
+MistralAI-User
+MoonshotBot
+Mozilla-Tabstack
+MyCentralAIScraperBot
+NagetBot
+netEstate Imprint Crawler
 news-please
+newsai
+NewsNow
+NotebookLM
+NovaAct
+OAI-AdsBot
 OAI-SearchBot
 omgili
 omgilibot
+OpenAI
+opencode
+PanguBot
+Payhawk Invoice Fetching Agent
 peer39_crawler
+Perplexity-User
 PerplexityBot
 PetalBot
+PhindBot
+Poggio-Citations
+Poseidon Research Crawler
+qodercli
+QualifiedBot
+Querit-SearchBot
+QueritBot
+QuillBot
 Quora-Bot
+QwenBot
+Reflectionbot
+SBIntuitionsBot
 Scrapy
+ScryBot
+Shap-User
+ShapBot
+Sidetrade indexer bot
+TavilyBot
+Terra Cotta
+TerraCotta
+Thinkbot
+TikTokSpider
+Timpibot
+TongyiBot
 TurnitinBot
+TwinAgent
 Twitterbot
+UseAI
+WARDBot
+Webzio-Extended
+wpbot
+WRTNBot
+xAI-Grok
 YaK
 Yandex
+YiBot
+YiyanBot
 YouBot
+ZanistaBot
 ```
 
 ## Block Commonly Scanned Paths
@@ -145,7 +290,7 @@ dd.With(dome.BlockStatusCodes(404)) // Or apply other options later
 | Option | Description |
 |--------|-------------|
 | **Block User Agents** | |
-| `BlockUserAgents(strings...)` | Digital Dome can block requests based on any number of provided `User-Agent` strings. It uses an efficient [Aho-Corasick](https://github.com/cloudflare/ahocorasick) string matching algorithm from CloudFlare to perform this operation quickly. |
+| `BlockUserAgents(strings...)` | Digital Dome can block requests based on any number of provided `User-Agent` strings. It uses an efficient [Aho-Corasick](https://github.com/cloudflare/ahocorasick) string matching algorithm from CloudFlare to perform this operation quickly. Each value matches anywhere inside the `User-Agent`, in any letter case. |
 | `BlockKnownAIBots()` | Digital Dome maintains a [list of known AI bots](https://github.com/benpate/digital-dome/blob/main/dome/constant_userAgents.go#L11) that it can compare against each request's `User-Agent` |
 | `BlockKnownBadBots()` | (DEFAULT) Digital Dome maintains a [list of known bad actors](https://github.com/benpate/digital-dome/blob/main/dome/constant_userAgents.go#L69) that it can compare against each request's `User-Agent`. This includes all of the AI bots listed above, plus several hundred more non-search-engine user agents that are used for scraping your website. |
 | **Block Paths** | |

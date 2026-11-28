@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBlockedPaths_Signatures asserts that probes aimed at frameworks a Go application does not run
+// are refused before they reach the application.
 func TestBlockedPaths_Signatures(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -40,6 +42,7 @@ func TestBlockedPaths_Signatures(t *testing.T) {
 	}
 }
 
+// TestBlockedPaths_EncodedTraversal asserts that a path traversal probe spelled with "%2f" is refused.
 func TestBlockedPaths_EncodedTraversal(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -55,6 +58,8 @@ func TestBlockedPaths_EncodedTraversal(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestSuspiciousPaths_ArchivesAreSoftBlocked asserts that archive downloads are allowed through and
+// matched by the soft-block list.
 func TestSuspiciousPaths_ArchivesAreSoftBlocked(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -77,6 +82,8 @@ func TestSuspiciousPaths_ArchivesAreSoftBlocked(t *testing.T) {
 	}
 }
 
+// TestSuspiciousPaths_ViteAndMCPAreSoftBlocked asserts that "/@fs/", "/mcp", and "/rsc" are allowed
+// through and matched by the soft-block list.
 func TestSuspiciousPaths_ViteAndMCPAreSoftBlocked(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -90,6 +97,8 @@ func TestSuspiciousPaths_ViteAndMCPAreSoftBlocked(t *testing.T) {
 	}
 }
 
+// TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes asserts that "/rsc" does not match an actor
+// path such as "/@rsc".
 func TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -108,6 +117,7 @@ func TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes(t *testing.T) {
 	require.True(t, dome.softBlockedPaths.Contains([]byte("/rsc-guide")))
 }
 
+// TestBlockedPaths_WebShellProbes asserts that ALFA TEaM Shell probes are refused under any path prefix.
 func TestBlockedPaths_WebShellProbes(t *testing.T) {
 
 	dome := New(RemoteAddr)

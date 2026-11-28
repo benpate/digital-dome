@@ -13,6 +13,7 @@ import (
  * RemoteAddr
  ******************************************/
 
+// TestRemoteAddr asserts that RemoteAddr returns the host portion of the TCP peer address.
 func TestRemoteAddr(t *testing.T) {
 
 	// RemoteAddr returns the host portion of the request's RemoteAddr.
@@ -20,6 +21,7 @@ func TestRemoteAddr(t *testing.T) {
 	assert.Equal(t, "10.0.0.1", RemoteAddr(request))
 }
 
+// TestRemoteAddr_IgnoresHeaders asserts that RemoteAddr ignores every client-supplied address header.
 func TestRemoteAddr_IgnoresHeaders(t *testing.T) {
 
 	// RemoteAddr must NOT trust client-supplied headers; only the real TCP peer
@@ -35,6 +37,8 @@ func TestRemoteAddr_IgnoresHeaders(t *testing.T) {
 	assert.Equal(t, "10.0.0.1", RemoteAddr(request))
 }
 
+// TestRemoteAddr_BadRemoteAddr asserts that RemoteAddr returns an empty string for an address it
+// cannot split.
 func TestRemoteAddr_BadRemoteAddr(t *testing.T) {
 
 	// A RemoteAddr without a port cannot be split, so SplitHostPort fails and
@@ -64,6 +68,7 @@ func FuzzRemoteAddr(f *testing.F) {
  * trueHostname
  ******************************************/
 
+// TestTrueHostname asserts that trueHostname prefers the X-Forwarded-Host header.
 func TestTrueHostname(t *testing.T) {
 
 	// X-Forwarded-Host (set by a proxy) takes priority over the Host field.
@@ -75,6 +80,8 @@ func TestTrueHostname(t *testing.T) {
 	assert.Equal(t, "public.example.com", trueHostname(request))
 }
 
+// TestTrueHostname_FallsBackToHost asserts that trueHostname uses the Host field when no proxy
+// header is present.
 func TestTrueHostname_FallsBackToHost(t *testing.T) {
 
 	// When X-Forwarded-Host is absent, the Host field is used.
@@ -89,6 +96,7 @@ func TestTrueHostname_FallsBackToHost(t *testing.T) {
  * createCache
  ******************************************/
 
+// TestCreateCache asserts that createCache builds a cache with the requested capacity.
 func TestCreateCache(t *testing.T) {
 
 	cache := createCache(16)
@@ -97,10 +105,7 @@ func TestCreateCache(t *testing.T) {
 	require.Equal(t, 16, cache.Capacity())
 }
 
-// The underlying otter builder panics when asked to build a cache with a
-// capacity less than 1, so createCache clamps zero and negative values up to a
-// minimum of 1. These tests deliberately pass invalid capacities to prove that
-// createCache does not panic and returns a usable cache.
+// TestCreateCache_ZeroCapacity asserts that createCache raises a capacity of zero to one.
 func TestCreateCache_ZeroCapacity(t *testing.T) {
 
 	cache := createCache(0)
@@ -109,6 +114,7 @@ func TestCreateCache_ZeroCapacity(t *testing.T) {
 	require.Equal(t, 1, cache.Capacity())
 }
 
+// TestCreateCache_NegativeCapacity asserts that createCache raises a negative capacity to one.
 func TestCreateCache_NegativeCapacity(t *testing.T) {
 
 	cache := createCache(-100)
@@ -117,6 +123,7 @@ func TestCreateCache_NegativeCapacity(t *testing.T) {
 	require.Equal(t, 1, cache.Capacity())
 }
 
+// TestBlockCache_ZeroCapacityDoesNotPanic asserts that BlockCache(0) builds a cache of capacity one.
 func TestBlockCache_ZeroCapacityDoesNotPanic(t *testing.T) {
 
 	// Exercise the public path: a caller passing BlockCache(0) must not panic.
@@ -133,6 +140,7 @@ func TestBlockCache_ZeroCapacityDoesNotPanic(t *testing.T) {
  * getTTL
  ******************************************/
 
+// TestGetTTL asserts the hold time getTTL returns for each range of error counts.
 func TestGetTTL(t *testing.T) {
 
 	// Closure confirms the TTL returned for a given error count.

@@ -16,20 +16,22 @@ import (
  * Test Fake: data.Collection
  ******************************************/
 
-// fakeCollection is a minimal in-memory implementation of data.Collection that
-// records every object passed to Save. It lets us assert on logging behavior
-// without pulling in a real (or mock) database dependency.
+// fakeCollection is a minimal in-memory data.Collection that records every object
+// passed to Save, so a test can assert on logging without a database.
 type fakeCollection struct {
 	saved   []data.Object
 	saveErr error // when set, Save returns this error instead of recording
 }
 
+// Context returns a background context.
 func (c *fakeCollection) Context() context.Context { return context.Background() }
 
+// Count returns the number of saved objects.
 func (c *fakeCollection) Count(exp.Expression, ...option.Option) (int64, error) {
 	return int64(len(c.saved)), nil
 }
 
+// Save records the object, or returns the configured error.
 func (c *fakeCollection) Save(object data.Object, _ string) error {
 	if c.saveErr != nil {
 		return c.saveErr
@@ -38,11 +40,19 @@ func (c *fakeCollection) Save(object data.Object, _ string) error {
 	return nil
 }
 
-func (c *fakeCollection) Query(any, exp.Expression, ...option.Option) error        { return nil }
-func (c *fakeCollection) Load(exp.Expression, data.Object, ...option.Option) error { return nil }
-func (c *fakeCollection) Delete(data.Object, string) error                         { return nil }
-func (c *fakeCollection) HardDelete(exp.Expression) error                          { return nil }
+// Query does nothing.
+func (c *fakeCollection) Query(any, exp.Expression, ...option.Option) error { return nil }
 
+// Load does nothing.
+func (c *fakeCollection) Load(exp.Expression, data.Object, ...option.Option) error { return nil }
+
+// Delete does nothing.
+func (c *fakeCollection) Delete(data.Object, string) error { return nil }
+
+// HardDelete does nothing.
+func (c *fakeCollection) HardDelete(exp.Expression) error { return nil }
+
+// Iterator returns no iterator.
 func (c *fakeCollection) Iterator(exp.Expression, ...option.Option) (data.Iterator, error) {
 	return nil, nil
 }
@@ -51,27 +61,46 @@ func (c *fakeCollection) Iterator(exp.Expression, ...option.Option) (data.Iterat
  * Block User Agent Options
  ******************************************/
 
+// TestBlockUserAgents asserts that BlockUserAgents matches the provided User-Agents and no others.
 func TestBlockUserAgents(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockUserAgents("EvilBot", "BadCrawler"))
 	t.Cleanup(dome.Close)
 
 	require.NotNil(t, dome.blockedUserAgents)
-	require.True(t, dome.blockedUserAgents.Contains([]byte("EvilBot")))
-	require.True(t, dome.blockedUserAgents.Contains([]byte("BadCrawler")))
-	require.False(t, dome.blockedUserAgents.Contains([]byte("FriendlyBrowser")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("evilbot")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("badcrawler")))
+	require.False(t, dome.blockedUserAgents.Contains([]byte("friendlybrowser")))
 }
 
+// TestBlockUserAgents_AnyLetterCase asserts that a User-Agent is refused however the list entry
+// or the request spells its letter case.
+func TestBlockUserAgents_AnyLetterCase(t *testing.T) {
+
+	dome := New(RemoteAddr, BlockUserAgents("EvilBot", "evilbot", "EVILBOT"))
+	t.Cleanup(dome.Close)
+
+	// facebookexternalhit is the real case: its list entry was once spelled FacebookExternalHit
+	for _, userAgent := range []string{"EvilBot/1.0", "evilbot/1.0", "Mozilla/5.0 (compatible; eViLbOt)"} {
+		request := newTestRequest("GET", "/welcome", userAgent, "1.2.3.4:5678")
+		require.NotNil(t, dome.VerifyRequest(request), userAgent)
+	}
+
+	require.Nil(t, dome.VerifyRequest(newTestRequest("GET", "/welcome", "GoodBrowser", "1.2.3.4:5678")))
+}
+
+// TestBlockKnownAIBots asserts that BlockKnownAIBots matches known AI crawlers.
 func TestBlockKnownAIBots(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockKnownAIBots())
 	t.Cleanup(dome.Close)
 
 	require.NotNil(t, dome.blockedUserAgents)
-	require.True(t, dome.blockedUserAgents.Contains([]byte("ClaudeBot")))
-	require.True(t, dome.blockedUserAgents.Contains([]byte("GPTBot")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("claudebot")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("gptbot")))
 }
 
+// TestBlockKnownBadBots asserts that BlockKnownBadBots matches both AI crawlers and the wider bad-bot list.
 func TestBlockKnownBadBots(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockKnownBadBots())
@@ -80,7 +109,7 @@ func TestBlockKnownBadBots(t *testing.T) {
 	require.NotNil(t, dome.blockedUserAgents)
 
 	// AllKnownBadBots includes the AI bots...
-	require.True(t, dome.blockedUserAgents.Contains([]byte("ClaudeBot")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("claudebot")))
 
 	// ...as well as the wider bad-bot list.
 	require.True(t, dome.blockedUserAgents.Contains([]byte("404checker")))
@@ -90,6 +119,7 @@ func TestBlockKnownBadBots(t *testing.T) {
  * Block Path Options
  ******************************************/
 
+// TestBlockPaths asserts that BlockPaths matches the provided paths and no others.
 func TestBlockPaths(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockPaths("/secret", "/admin"))
@@ -101,6 +131,7 @@ func TestBlockPaths(t *testing.T) {
 	require.False(t, dome.blockedPaths.Contains([]byte("/welcome")))
 }
 
+// TestSoftBlockPaths asserts that SoftBlockPaths matches the provided paths and no others.
 func TestSoftBlockPaths(t *testing.T) {
 
 	dome := New(RemoteAddr, SoftBlockPaths("/maybe", "/suspicious"))
@@ -116,6 +147,7 @@ func TestSoftBlockPaths(t *testing.T) {
  * Block Query Parameter Options
  ******************************************/
 
+// TestBlockQueryParams asserts that BlockQueryParams stores the provided names.
 func TestBlockQueryParams(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockQueryParams("rest_route", "debug"))
@@ -124,6 +156,7 @@ func TestBlockQueryParams(t *testing.T) {
 	require.Equal(t, []string{"rest_route", "debug"}, dome.blockedQueryParams)
 }
 
+// TestBlockQueryParams_Empty asserts that BlockQueryParams with no names turns the check off.
 func TestBlockQueryParams_Empty(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockQueryParams())
@@ -138,6 +171,7 @@ func TestBlockQueryParams_Empty(t *testing.T) {
  * Block Request Header Options
  ******************************************/
 
+// TestBlockRequestHeaders asserts that BlockRequestHeaders stores the provided names in canonical form.
 func TestBlockRequestHeaders(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockRequestHeaders("next-action", "X-FORWARED"))
@@ -147,6 +181,7 @@ func TestBlockRequestHeaders(t *testing.T) {
 	require.Equal(t, []string{"Next-Action", "X-Forwared"}, dome.blockedRequestHeaders)
 }
 
+// TestBlockRequestHeaders_Empty asserts that BlockRequestHeaders with no names turns the check off.
 func TestBlockRequestHeaders_Empty(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockRequestHeaders())
@@ -164,6 +199,7 @@ func TestBlockRequestHeaders_Empty(t *testing.T) {
  * Status Code Options
  ******************************************/
 
+// TestLogStatusCodes asserts that LogStatusCodes stores the provided status codes.
 func TestLogStatusCodes(t *testing.T) {
 
 	dome := New(RemoteAddr, LogStatusCodes(404, 410))
@@ -172,6 +208,7 @@ func TestLogStatusCodes(t *testing.T) {
 	require.Equal(t, []int{404, 410}, dome.logStatusCodes)
 }
 
+// TestBlockStatusCodes asserts that BlockStatusCodes stores the provided status codes.
 func TestBlockStatusCodes(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockStatusCodes(403, 429))
@@ -184,6 +221,7 @@ func TestBlockStatusCodes(t *testing.T) {
  * Log Database Option
  ******************************************/
 
+// TestLogDatabase asserts that LogDatabase stores the provided collection.
 func TestLogDatabase(t *testing.T) {
 
 	collection := &fakeCollection{}
@@ -198,6 +236,7 @@ func TestLogDatabase(t *testing.T) {
  * Block Cache Option
  ******************************************/
 
+// TestBlockCache_ChangesCapacity asserts that BlockCache rebuilds the cache at the new capacity.
 func TestBlockCache_ChangesCapacity(t *testing.T) {
 
 	dome := New(RemoteAddr) // default capacity is 1024
@@ -208,6 +247,7 @@ func TestBlockCache_ChangesCapacity(t *testing.T) {
 	require.Equal(t, 2048, dome.blockedIPs.Capacity())
 }
 
+// TestBlockCache_SameCapacityIsNoOp asserts that BlockCache keeps the cache when the capacity is unchanged.
 func TestBlockCache_SameCapacityIsNoOp(t *testing.T) {
 
 	dome := New(RemoteAddr) // default capacity is 1024
@@ -222,6 +262,7 @@ func TestBlockCache_SameCapacityIsNoOp(t *testing.T) {
  * With
  ******************************************/
 
+// TestWith_AppliesMultipleOptions asserts that With applies every option it is given.
 func TestWith_AppliesMultipleOptions(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -233,11 +274,12 @@ func TestWith_AppliesMultipleOptions(t *testing.T) {
 		LogStatusCodes(418),
 	)
 
-	require.True(t, dome.blockedUserAgents.Contains([]byte("Zzz")))
+	require.True(t, dome.blockedUserAgents.Contains([]byte("zzz")))
 	require.True(t, dome.blockedPaths.Contains([]byte("/zzz")))
 	require.Equal(t, []int{418}, dome.logStatusCodes)
 }
 
+// TestWith_NoOptions asserts that With leaves the defaults alone when it is given no options.
 func TestWith_NoOptions(t *testing.T) {
 
 	dome := New(RemoteAddr)

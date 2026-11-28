@@ -22,22 +22,33 @@ type fakeCollection struct {
 	saved []data.Object
 }
 
+// Context returns a background context.
 func (c *fakeCollection) Context() context.Context { return context.Background() }
 
+// Count returns the number of saved objects.
 func (c *fakeCollection) Count(exp.Expression, ...option.Option) (int64, error) {
 	return int64(len(c.saved)), nil
 }
 
+// Save records the object.
 func (c *fakeCollection) Save(object data.Object, _ string) error {
 	c.saved = append(c.saved, object)
 	return nil
 }
 
-func (c *fakeCollection) Query(any, exp.Expression, ...option.Option) error        { return nil }
-func (c *fakeCollection) Load(exp.Expression, data.Object, ...option.Option) error { return nil }
-func (c *fakeCollection) Delete(data.Object, string) error                         { return nil }
-func (c *fakeCollection) HardDelete(exp.Expression) error                          { return nil }
+// Query does nothing.
+func (c *fakeCollection) Query(any, exp.Expression, ...option.Option) error { return nil }
 
+// Load does nothing.
+func (c *fakeCollection) Load(exp.Expression, data.Object, ...option.Option) error { return nil }
+
+// Delete does nothing.
+func (c *fakeCollection) Delete(data.Object, string) error { return nil }
+
+// HardDelete does nothing.
+func (c *fakeCollection) HardDelete(exp.Expression) error { return nil }
+
+// Iterator returns no iterator.
 func (c *fakeCollection) Iterator(exp.Expression, ...option.Option) (data.Iterator, error) {
 	return nil, nil
 }
@@ -53,8 +64,8 @@ func newContext(path string, userAgent string) (echo.Context, *httptest.Response
 	return echo.New().NewContext(request, recorder), recorder
 }
 
-// A blocked request returns 403, sets the X-Dome-Blocked header, and never calls
-// the downstream handler.
+// TestNew_BlocksRequest asserts that a blocked request answers 403 with an X-Dome-Blocked header, and
+// never reaches the downstream handler.
 func TestNew_BlocksRequest(t *testing.T) {
 
 	d := dome.New(dome.RemoteAddr)
@@ -75,7 +86,7 @@ func TestNew_BlocksRequest(t *testing.T) {
 	require.NotEmpty(t, recorder.Header().Get("X-Dome-Blocked"))
 }
 
-// An allowed request passes through to the downstream handler.
+// TestNew_AllowsRequest asserts that an allowed request reaches the downstream handler.
 func TestNew_AllowsRequest(t *testing.T) {
 
 	d := dome.New(dome.RemoteAddr)
@@ -95,8 +106,7 @@ func TestNew_AllowsRequest(t *testing.T) {
 	require.Empty(t, recorder.Header().Get("X-Dome-Blocked"))
 }
 
-// An error returned by the downstream handler is fed back into the Dome and
-// returned to Echo (the middleware observes, it does not swallow).
+// TestNew_PassesDownstreamErrorToDome asserts that a downstream error is returned to Echo unchanged.
 func TestNew_PassesDownstreamErrorToDome(t *testing.T) {
 
 	d := dome.New(dome.RemoteAddr)
@@ -113,8 +123,8 @@ func TestNew_PassesDownstreamErrorToDome(t *testing.T) {
 	require.Equal(t, downstreamErr, handler(ctx))
 }
 
-// Echo's own routing failures carry their status code in *echo.HTTPError, which derp
-// reads as a generic 500. The middleware translates them before the Dome classifies them.
+// TestNew_TranslatesEchoRoutingErrors asserts that Echo's routing errors reach the Dome with the
+// status code Echo would send.
 func TestNew_TranslatesEchoRoutingErrors(t *testing.T) {
 
 	d := dome.New(dome.RemoteAddr)
@@ -151,7 +161,8 @@ func TestNew_TranslatesEchoRoutingErrors(t *testing.T) {
 	}
 }
 
-// A routing error is logged under the status code Echo would actually send.
+// TestNew_LogsEchoRoutingErrorByItsOwnStatusCode asserts that a routing error is logged under the
+// status code Echo would send.
 func TestNew_LogsEchoRoutingErrorByItsOwnStatusCode(t *testing.T) {
 
 	collection := &fakeCollection{}
