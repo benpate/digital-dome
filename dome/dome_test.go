@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestUserAgents asserts that the default list refuses known bots and scanners, and allows real
+// browsers and clients.
 func TestUserAgents(t *testing.T) {
 
 	dome := New(RemoteAddr, BlockKnownBadBots())
@@ -49,6 +51,78 @@ func TestUserAgents(t *testing.T) {
 	verify("Jetty/12.0.9", true)
 }
 
+// TestUserAgents_RealClientsAreAllowed asserts that the default list allows the browsers, fediverse
+// servers, feed readers, and link previews that a website depends on.
+func TestUserAgents_RealClientsAreAllowed(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	// Matching ignores letter case, so a short entry can land inside an ordinary word.
+	// "oBot" once matched the "robots" in Slack's User-Agent.
+	userAgents := []string{
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+		"Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+		"Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 YaBrowser/24.10.0.0 Safari/537.36",
+		"facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+		"Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+		"LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
+		"WhatsApp/2.23.20.0",
+		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+		"Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+		"DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)",
+		"Mastodon/4.3.2 (http.rb/5.2.0; +https://mastodon.social/)",
+		"Pleroma 2.6.0; https://example.org <admin@example.org>",
+		"Misskey/2024.10.1 (https://misskey.io)",
+		"Lemmy/0.19.7; +https://lemmy.world",
+		"PeerTube/6.3.0 (+https://example.video)",
+		"GoToSocial/0.17.0 (+https://example.org)",
+		"WordPress/6.7; https://example.org",
+		"Bridgy Fed (https://fed.brid.gy/)",
+		"Tusky/27.0 Android/14 okhttp/4.12.0",
+		"Ivory/2.2 (com.tapbots.Ivory; build:2024; iOS 18.1.0)",
+		"Feedly/1.0 (+https://feedly.com/poller.html; 12 subscribers)",
+		"NetNewsWire (RSS Reader; https://netnewswire.com/)",
+		"Miniflux/2.2.3 (+https://miniflux.app)",
+		"FreshRSS/1.24.3 (Linux; https://freshrss.org)",
+		"Overcast/3.0 (+http://overcast.fm/; iOS podcast app)",
+		"Stripe/1.0 (+https://stripe.com/docs/webhooks)",
+		"Go-http-client/2.0",
+	}
+
+	for _, userAgent := range userAgents {
+		request := newTestRequest("GET", "/welcome", userAgent, "1.2.3.4:5678")
+		require.Nil(t, dome.VerifyRequest(request), userAgent)
+	}
+}
+
+// TestUserAgents_AICrawlersAreRefused asserts that the default list refuses AI crawlers and agents
+// in the spelling each operator sends.
+func TestUserAgents_AICrawlersAreRefused(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	userAgents := []string{
+		"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
+		"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+		"meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+		"Mozilla/5.0 (compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)",
+		"Mozilla/5.0 (compatible; DeepSeekBot/1.0)",
+		"Mozilla/5.0 (compatible; GoogleOther)",
+		"mozilla/5.0 (compatible; claudebot/1.0; +claudebot@anthropic.com)",
+		"FirecrawlAgent",
+		"Mozilla/5.0 (compatible; TikTokSpider; ttspider-feedback@tiktok.com)",
+	}
+
+	for _, userAgent := range userAgents {
+		request := newTestRequest("GET", "/welcome", userAgent, "1.2.3.4:5678")
+		require.NotNil(t, dome.VerifyRequest(request), userAgent)
+	}
+}
+
 // TestAllKnownBadBots_ShortEntriesAreScanners verifies that every short entry in the list names a
 // vulnerability scanner, because a short, generic word matches inside real clients' User-Agents.
 func TestAllKnownBadBots_ShortEntriesAreScanners(t *testing.T) {
@@ -74,6 +148,7 @@ func TestAllKnownBadBots_ShortEntriesAreScanners(t *testing.T) {
  * New
  ******************************************/
 
+// TestNew_Defaults asserts that New installs the default matchers, status codes, and cache capacity.
 func TestNew_Defaults(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -90,6 +165,7 @@ func TestNew_Defaults(t *testing.T) {
 	require.Equal(t, 1024, dome.blockedIPs.Capacity())
 }
 
+// TestNew_CustomOptionsOverrideDefaults asserts that an option passed to New replaces its default.
 func TestNew_CustomOptionsOverrideDefaults(t *testing.T) {
 
 	dome := New(RemoteAddr, LogStatusCodes(500))
@@ -99,6 +175,7 @@ func TestNew_CustomOptionsOverrideDefaults(t *testing.T) {
 	require.Equal(t, []int{500}, dome.logStatusCodes)
 }
 
+// TestNew_NilResolverPanics asserts that New panics when it is given no client IP resolver.
 func TestNew_NilResolverPanics(t *testing.T) {
 
 	// The clientIP resolver is required; passing nil is a programming error and
@@ -108,6 +185,8 @@ func TestNew_NilResolverPanics(t *testing.T) {
 	})
 }
 
+// TestNew_RemoteAddrResolver asserts that RemoteAddr keys a block on the TCP peer address and ignores
+// a spoofed header.
 func TestNew_RemoteAddrResolver(t *testing.T) {
 
 	// Callers can opt into the built-in lookup by passing RemoteAddr. We confirm
@@ -125,6 +204,7 @@ func TestNew_RemoteAddrResolver(t *testing.T) {
 	require.NotNil(t, dome.VerifyRequest(request))
 }
 
+// TestNew_CustomResolverIsUsed asserts that VerifyRequest looks up the address the injected resolver returns.
 func TestNew_CustomResolverIsUsed(t *testing.T) {
 
 	// A custom resolver should override the built-in IP lookup entirely. Here
@@ -141,6 +221,8 @@ func TestNew_CustomResolverIsUsed(t *testing.T) {
 	require.NotNil(t, dome.VerifyRequest(request))
 }
 
+// TestHandleError_CustomResolverDeterminesBlockedIP asserts that HandleError counts an error against
+// the address the injected resolver returns.
 func TestHandleError_CustomResolverDeterminesBlockedIP(t *testing.T) {
 
 	// HandleError should record blocks against the resolver-supplied address.
@@ -166,6 +248,7 @@ func TestHandleError_CustomResolverDeterminesBlockedIP(t *testing.T) {
  * VerifyRequest
  ******************************************/
 
+// TestVerifyRequest_EmptyUserAgent asserts that a request with no User-Agent is refused with a 403.
 func TestVerifyRequest_EmptyUserAgent(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -178,6 +261,7 @@ func TestVerifyRequest_EmptyUserAgent(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestVerifyRequest_BlockedPath asserts that a request for a hard-blocked path is refused with a 403.
 func TestVerifyRequest_BlockedPath(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -191,6 +275,7 @@ func TestVerifyRequest_BlockedPath(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestVerifyRequest_BlockedQueryParam asserts that a blocked query parameter name is refused on any path.
 func TestVerifyRequest_BlockedQueryParam(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -205,6 +290,8 @@ func TestVerifyRequest_BlockedQueryParam(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestVerifyRequest_BlockedQueryParam_EncodedValue asserts that a blocked query parameter is refused
+// however its value is encoded, and with no value at all.
 func TestVerifyRequest_BlockedQueryParam_EncodedValue(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -221,6 +308,8 @@ func TestVerifyRequest_BlockedQueryParam_EncodedValue(t *testing.T) {
 	}
 }
 
+// TestVerifyRequest_BlockedQueryParam_Signatures asserts that each default query parameter signature
+// is refused.
 func TestVerifyRequest_BlockedQueryParam_Signatures(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -236,6 +325,7 @@ func TestVerifyRequest_BlockedQueryParam_Signatures(t *testing.T) {
 	}
 }
 
+// TestVerifyRequest_QueryValueIsNotMatched asserts that a blocked name inside a query VALUE is allowed.
 func TestVerifyRequest_QueryValueIsNotMatched(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -246,6 +336,8 @@ func TestVerifyRequest_QueryValueIsNotMatched(t *testing.T) {
 	require.Nil(t, dome.VerifyRequest(request))
 }
 
+// TestVerifyRequest_BlockedRequestHeader asserts that every default blocked header is refused by its
+// presence alone, even with an empty value.
 func TestVerifyRequest_BlockedRequestHeader(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -265,6 +357,8 @@ func TestVerifyRequest_BlockedRequestHeader(t *testing.T) {
 	}
 }
 
+// TestVerifyRequest_RequestHeaderValueIsNotMatched asserts that a blocked name inside a header VALUE
+// is allowed.
 func TestVerifyRequest_RequestHeaderValueIsNotMatched(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -277,6 +371,7 @@ func TestVerifyRequest_RequestHeaderValueIsNotMatched(t *testing.T) {
 	require.Nil(t, dome.VerifyRequest(request))
 }
 
+// TestVerifyRequest_AllowedRequest asserts that an ordinary browser request is allowed.
 func TestVerifyRequest_AllowedRequest(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -287,6 +382,7 @@ func TestVerifyRequest_AllowedRequest(t *testing.T) {
 	require.Nil(t, dome.VerifyRequest(request))
 }
 
+// TestVerifyRequest_BlockedIPAddress asserts that an address over the error threshold is refused.
 func TestVerifyRequest_BlockedIPAddress(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -302,6 +398,8 @@ func TestVerifyRequest_BlockedIPAddress(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestVerifyRequest_IPBelowThresholdIsAllowed asserts that an address with exactly five errors is
+// still allowed.
 func TestVerifyRequest_IPBelowThresholdIsAllowed(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -314,6 +412,7 @@ func TestVerifyRequest_IPBelowThresholdIsAllowed(t *testing.T) {
 	require.Nil(t, dome.VerifyRequest(request))
 }
 
+// TestBlock_PushesIPOverThreshold asserts that the sixth call to Block refuses the client's requests.
 func TestBlock_PushesIPOverThreshold(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -335,6 +434,8 @@ func TestBlock_PushesIPOverThreshold(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, derp.ErrorCode(err))
 }
 
+// TestBlock_UsesResolvedClientIP asserts that Block counts against the address the injected resolver
+// returns.
 func TestBlock_UsesResolvedClientIP(t *testing.T) {
 
 	// A custom resolver returns a fixed IP regardless of RemoteAddr, proving Block
@@ -352,6 +453,7 @@ func TestBlock_UsesResolvedClientIP(t *testing.T) {
 	require.NotNil(t, dome.VerifyRequest(other))
 }
 
+// TestVerifyRequest_NilMatchers asserts that a Dome with no matchers allows a request without panicking.
 func TestVerifyRequest_NilMatchers(t *testing.T) {
 
 	// A Dome with no user-agent or path matchers configured should still run
@@ -370,6 +472,7 @@ func TestVerifyRequest_NilMatchers(t *testing.T) {
  * HandleError
  ******************************************/
 
+// TestHandleError_NilError asserts that HandleError returns nil when it is given no error.
 func TestHandleError_NilError(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -379,6 +482,8 @@ func TestHandleError_NilError(t *testing.T) {
 	require.Nil(t, dome.HandleError(request, nil))
 }
 
+// TestHandleError_LogsMatchingStatusCode asserts that an error with a logged status code is saved to
+// the log database with the request's details.
 func TestHandleError_LogsMatchingStatusCode(t *testing.T) {
 
 	collection := &fakeCollection{}
@@ -402,6 +507,8 @@ func TestHandleError_LogsMatchingStatusCode(t *testing.T) {
 	require.Equal(t, "Not Found", record.StatusText)
 }
 
+// TestHandleError_SaveFailureIsReported asserts that a failed log write still returns the original
+// error to the caller.
 func TestHandleError_SaveFailureIsReported(t *testing.T) {
 
 	// When the log database returns an error from Save, HandleError should
@@ -422,6 +529,8 @@ func TestHandleError_SaveFailureIsReported(t *testing.T) {
 	require.Empty(t, collection.saved)
 }
 
+// TestHandleError_DoesNotLogUnmatchedStatusCode asserts that an error outside the logged status codes
+// is not saved.
 func TestHandleError_DoesNotLogUnmatchedStatusCode(t *testing.T) {
 
 	collection := &fakeCollection{}
@@ -436,6 +545,8 @@ func TestHandleError_DoesNotLogUnmatchedStatusCode(t *testing.T) {
 	require.Empty(t, collection.saved)
 }
 
+// TestHandleError_BlocksOnBlockStatusCode asserts that an error with a blockable status code counts
+// against the client.
 func TestHandleError_BlocksOnBlockStatusCode(t *testing.T) {
 
 	dome := New(RemoteAddr) // default blockStatusCodes is {403}
@@ -453,6 +564,8 @@ func TestHandleError_BlocksOnBlockStatusCode(t *testing.T) {
 	require.Equal(t, 1, count)
 }
 
+// TestHandleError_BlocksOnSoftBlockedPath asserts that a 404 on a soft-blocked path comes back as a
+// 403 and counts against the client.
 func TestHandleError_BlocksOnSoftBlockedPath(t *testing.T) {
 
 	// Use a soft-blocked path with a 404 error, which is NOT in
@@ -515,6 +628,8 @@ func TestHandleError_SoftBlockedPathKeepsOtherClientErrors(t *testing.T) {
 	}
 }
 
+// TestHandleError_SoftBlockedPathServerErrorDoesNotBlock asserts that a 500 on a soft-blocked path
+// does not count against the client.
 func TestHandleError_SoftBlockedPathServerErrorDoesNotBlock(t *testing.T) {
 
 	// A server (5xx) error on a soft-blocked path is NOT a client error, so it
@@ -535,6 +650,7 @@ func TestHandleError_SoftBlockedPathServerErrorDoesNotBlock(t *testing.T) {
 	require.False(t, ok)
 }
 
+// TestHandleError_IncrementsExistingCount asserts that HandleError adds one to a client's existing count.
 func TestHandleError_IncrementsExistingCount(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -554,6 +670,8 @@ func TestHandleError_IncrementsExistingCount(t *testing.T) {
 	require.Equal(t, 3, count)
 }
 
+// TestHandleError_NoBlockForNonMatchingError asserts that an error matching no rule does not count
+// against the client.
 func TestHandleError_NoBlockForNonMatchingError(t *testing.T) {
 
 	// A 500 error with no soft-blocked path match and no matching block status
@@ -575,6 +693,8 @@ func TestHandleError_NoBlockForNonMatchingError(t *testing.T) {
  * Concurrency
  ******************************************/
 
+// TestHandleError_ConcurrentErrorsFromOneIPAreNotLost asserts that concurrent errors from one address
+// are all counted.
 func TestHandleError_ConcurrentErrorsFromOneIPAreNotLost(t *testing.T) {
 
 	// The block counter is a read-modify-write against a cache with no atomic
@@ -604,6 +724,8 @@ func TestHandleError_ConcurrentErrorsFromOneIPAreNotLost(t *testing.T) {
 	require.Equal(t, concurrency, count) // every one of the N errors was counted
 }
 
+// TestHandleError_ConcurrentErrorsFromDifferentIPs asserts that concurrent errors from different
+// addresses are counted separately.
 func TestHandleError_ConcurrentErrorsFromDifferentIPs(t *testing.T) {
 
 	// Different IPs map to (almost always) different shards, so their counters
@@ -638,6 +760,7 @@ func TestHandleError_ConcurrentErrorsFromDifferentIPs(t *testing.T) {
  * Close
  ******************************************/
 
+// TestClose asserts that Close does not panic.
 func TestClose(t *testing.T) {
 
 	// Close should not panic.
