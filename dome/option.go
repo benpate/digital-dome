@@ -40,7 +40,7 @@ func SoftBlockPaths(paths ...string) Option {
 	return func(d *Dome) {
 
 		// Soft-blocked requests are allowed through, but count against the client's
-		// score if the request returns a client (4xx) error.
+		// score if the request returns a 404 (Not Found) error.
 		d.softBlockedPaths = ahocorasick.NewStringMatcher(paths)
 	}
 }

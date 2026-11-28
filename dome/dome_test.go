@@ -455,7 +455,7 @@ func TestHandleError_BlocksOnBlockStatusCode(t *testing.T) {
 
 func TestHandleError_BlocksOnSoftBlockedPath(t *testing.T) {
 
-	// Use a soft-blocked path with a client (4xx) error that is NOT in
+	// Use a soft-blocked path with a 404 error, which is NOT in
 	// blockStatusCodes. This exercises the softBlockedPaths branch.
 	dome := New(RemoteAddr,
 		SoftBlockPaths("/phpunit"),
@@ -464,7 +464,7 @@ func TestHandleError_BlocksOnSoftBlockedPath(t *testing.T) {
 	t.Cleanup(dome.Close)
 
 	request := newTestRequest("GET", "/phpunit", "GoodBrowser", "1.2.3.4:5678")
-	err := derp.NotFound("test", "not found") // 404 is a client error
+	err := derp.NotFound("test", "not found") // 404 is the one status a soft block scores
 
 	result := dome.HandleError(request, err)
 
@@ -475,6 +475,44 @@ func TestHandleError_BlocksOnSoftBlockedPath(t *testing.T) {
 	count, ok := dome.blockedIPs.Get("1.2.3.4")
 	require.True(t, ok)
 	require.Equal(t, 1, count)
+}
+
+// TestHandleError_SoftBlockedPathKeepsOtherClientErrors asserts that a client error other than a
+// 404 on a soft-blocked path comes back unchanged, and never counts against the client.
+func TestHandleError_SoftBlockedPathKeepsOtherClientErrors(t *testing.T) {
+
+	// A 401 means the route exists and the visitor is signed out, so it is not a probe (BUG-267)
+	clientErrors := map[string]error{
+		"400":                        derp.BadRequest("test", "Bad request"),
+		"401":                        derp.Unauthorized("test", "You must be signed in"),
+		"410":                        derp.Gone("test", "Gone"),
+		"422":                        derp.Validation("test", "Invalid value"),
+		"500 with not-found message": derp.Internal("test", "not found"),
+	}
+
+	for name, clientError := range clientErrors {
+		t.Run(name, func(t *testing.T) {
+
+			dome := New(RemoteAddr,
+				SoftBlockPaths("/new"),
+				BlockStatusCodes(), // clear defaults so only the soft-block path could trigger
+			)
+			t.Cleanup(dome.Close)
+
+			// "/new" matches as a substring, the way it matches Emissary's newsfeed
+			request := newTestRequest("GET", "/@me/newsfeed/feed", "GoodBrowser", "1.2.3.4:5678")
+
+			// Seven visits would be enough to block the client if any of them counted
+			for range 7 {
+				result := dome.HandleError(request, clientError)
+				require.Equal(t, clientError, result)
+			}
+
+			_, exists := dome.blockedIPs.Get("1.2.3.4")
+			require.False(t, exists)
+			require.Nil(t, dome.VerifyRequest(request))
+		})
+	}
 }
 
 func TestHandleError_SoftBlockedPathServerErrorDoesNotBlock(t *testing.T) {

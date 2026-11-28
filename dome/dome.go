@@ -165,14 +165,17 @@ func (dome *Dome) HandleError(request *http.Request, err error) error {
 		}
 	}
 
-	// RULE: A blockable status code, or a client error on a soft-blocked path, counts against the client
+	// RULE: A blockable status code, or a 404 on a soft-blocked path, counts against the client
 	block := false
 
 	if slices.Contains(dome.blockStatusCodes, statusCode) {
 		block = true
 
 	} else if dome.softBlockedPaths != nil {
-		if derp.IsClientError(err) {
+
+		// Only a 404 says the application does not serve this path. A 401 or a 400 comes from
+		// a route that exists, so it reaches the application's own error handling unchanged.
+		if statusCode == http.StatusNotFound {
 			if path := request.URL.Path; dome.softBlockedPaths.Contains([]byte(path)) {
 				err = derp.Forbidden(location, "Path is blocked", path, err)
 				block = true
