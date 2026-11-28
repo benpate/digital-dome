@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/benpate/data"
@@ -20,7 +21,8 @@ import (
 // Each IP maps to one shard, so updates to different IPs rarely contend.
 const blockCountShards = 256
 
-// Dome object contains the matcher that is used to identify blocked user agents.
+// Dome inspects HTTP requests against its block lists, and counts the errors each client
+// IP address causes so that repeat offenders are blocked.
 type Dome struct {
 	clientIP              ClientIPResolver
 	blockedUserAgents     *ahocorasick.Matcher
@@ -94,9 +96,9 @@ func (dome *Dome) VerifyRequest(request *http.Request) error {
 		return derp.Forbidden(location, "User Agent must not be empty")
 	}
 
-	// RULE: Block User-Agents that match the blocklist
+	// RULE: Block User-Agents that match the blocklist, in any letter case
 	if dome.blockedUserAgents != nil {
-		if dome.blockedUserAgents.Contains([]byte(userAgent)) {
+		if dome.blockedUserAgents.Contains([]byte(strings.ToLower(userAgent))) {
 			return derp.Forbidden(location, "User Agent is blocked", userAgent)
 		}
 	}
