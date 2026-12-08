@@ -155,7 +155,7 @@ func (dome *Dome) HandleError(request *http.Request, err error) error {
 			record := Request{
 				UserAgent:  request.Header.Get("User-Agent"),
 				IPAddress:  dome.clientIP(request),
-				URL:        trueHostname(request) + request.URL.RequestURI(),
+				URL:        loggedURL(request),
 				Method:     request.Method,
 				StatusCode: statusCode,
 				StatusText: http.StatusText(statusCode),

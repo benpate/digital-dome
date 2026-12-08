@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/stretchr/testify/require"
 )
 
@@ -505,6 +506,24 @@ func TestHandleError_LogsMatchingStatusCode(t *testing.T) {
 	require.Equal(t, "GET", record.Method)
 	require.Equal(t, http.StatusNotFound, record.StatusCode)
 	require.Equal(t, "Not Found", record.StatusText)
+	require.Equal(t, "example.com/missing", record.URL)
+}
+
+// TestHandleError_LogsRedactedQuery asserts that a logged record replaces every query value, which
+// can be a webhook secret or an unsubscribe token.
+func TestHandleError_LogsRedactedQuery(t *testing.T) {
+
+	collection := &fakeCollection{}
+	dome := New(RemoteAddr, LogDatabase(collection), LogStatusCodes(http.StatusNotFound))
+	t.Cleanup(dome.Close)
+
+	request := newTestRequest("GET", "/webhook?secret=abc123", "GoodBrowser", "1.2.3.4:5678")
+	require.NotNil(t, dome.HandleError(request, derp.NotFound("test", "not found")))
+
+	require.Len(t, collection.saved, 1)
+	record := collection.saved[0].(*Request)
+	require.Equal(t, "example.com/webhook?secret="+redact.Placeholder, record.URL)
+	require.NotContains(t, record.URL, "abc123")
 }
 
 // TestHandleError_SaveFailureIsReported asserts that a failed log write still returns the original

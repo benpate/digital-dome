@@ -315,7 +315,7 @@ Digital Dome is built to work with any Go HTTP Router library or framework. Ther
 
 Digital Dome uses a [storage adapter](https://github.com/benpate/data) to write log files to a database. Currently, I have only written an adapter for MongoDB, but adapters can be written for any database, so please [file an issue](https://github.com/benpate/digital-dome/issues) to make one for your chosen database.
 
-To begin writing log files, simply pass a `data.Collection` into the `LogDatabase` option, and Digital Dome will use it whenever it needs to log a request.
+To begin writing log files, simply pass a `data.Collection` into the `LogDatabase` option, and Digital Dome will use it whenever it needs to log a request. Each record names the request's host and path, with every query value replaced by `REDACTED`, because a query value can be a password reset token or a webhook secret.
 
 ```golang
 db, err := mongodb.Connect(...)          // Connect to mongodb

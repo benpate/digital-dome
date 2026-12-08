@@ -3,9 +3,11 @@ package dome
 import (
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/benpate/derp"
+	"github.com/benpate/redact"
 	"github.com/maypok86/otter"
 )
 
@@ -21,6 +23,21 @@ func trueHostname(request *http.Request) string {
 
 	// Fallback to the Host header if X-Forwarded-Host is not present
 	return request.Host
+}
+
+// loggedURL returns the request's host, path, and query for a log record, with every query
+// value replaced by redact.Placeholder
+func loggedURL(request *http.Request) string {
+
+	// RULE: A request with no URL has only its host to report
+	if request.URL == nil {
+		return trueHostname(request)
+	}
+
+	// Keep only the path and query, as RequestURI does, because a proxy request names its own host.
+	// A query value can be a credential, such as a webhook secret or an unsubscribe token.
+	value := url.URL{Path: request.URL.Path, RawPath: request.URL.RawPath, RawQuery: request.URL.RawQuery}
+	return trueHostname(request) + redact.URL(&value)
 }
 
 // RemoteAddr returns the host portion of the request's TCP peer address.

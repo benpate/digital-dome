@@ -2,9 +2,11 @@ package dome
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
+	"github.com/benpate/redact"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -90,6 +92,52 @@ func TestTrueHostname_FallsBackToHost(t *testing.T) {
 		Header: http.Header{},
 	}
 	assert.Equal(t, "example.com", trueHostname(request))
+}
+
+/******************************************
+ * loggedURL
+ ******************************************/
+
+// TestLoggedURL asserts that loggedURL keeps the host and path, and replaces every query value.
+func TestLoggedURL(t *testing.T) {
+
+	redacted := redact.Placeholder
+
+	check := func(name string, rawURL string, want string) {
+		t.Run(name, func(t *testing.T) {
+			requestURL, err := url.Parse(rawURL)
+			require.NoError(t, err)
+
+			request := &http.Request{Host: "example.com", URL: requestURL, Header: http.Header{}}
+			require.Equal(t, want, loggedURL(request))
+		})
+	}
+
+	check("path only", "/missing", "example.com/missing")
+	check("query values", "/subscribe?secret=abc123&list=news", "example.com/subscribe?list="+redacted+"&secret="+redacted)
+	check("absolute form keeps only the path", "http://other.example/missing?token=abc", "example.com/missing?token="+redacted)
+	check("escaped path stays escaped", "/a%2Fb?x=1", "example.com/a%2Fb?x="+redacted)
+	check("fragment is dropped", "/page#section", "example.com/page")
+	check("empty query is dropped", "/page?", "example.com/page")
+}
+
+// TestLoggedURL_ForwardedHost asserts that loggedURL names the proxy's public host.
+func TestLoggedURL_ForwardedHost(t *testing.T) {
+
+	request := &http.Request{
+		Host:   "internal.example.com",
+		URL:    &url.URL{Path: "/unsubscribe", RawQuery: "secret=abc123"},
+		Header: http.Header{"X-Forwarded-Host": []string{"public.example.com"}},
+	}
+
+	require.Equal(t, "public.example.com/unsubscribe?secret="+redact.Placeholder, loggedURL(request))
+}
+
+// TestLoggedURL_NilURL asserts that a request with no URL reports only its host.
+func TestLoggedURL_NilURL(t *testing.T) {
+
+	request := &http.Request{Host: "example.com", Header: http.Header{}}
+	require.Equal(t, "example.com", loggedURL(request))
 }
 
 /******************************************
