@@ -63,8 +63,8 @@ var BlockedPaths = []string{
 	"/zb_users/",               // https://www.cvedetails.com/cve/CVE-2018-9169/
 }
 
-// SuspiciousPaths are not preemptively blocked, but will
-// count towards a client's score if they return a 404 error
+// SuspiciousPaths are not preemptively blocked, but count towards a client's score if a request
+// whose path CONTAINS one of them returns a 404 error.
 var SuspiciousPaths = []string{
 
 	// Site-archive enumeration. These are SOFT-blocked because an application may
@@ -77,17 +77,33 @@ var SuspiciousPaths = []string{
 	".tgz",
 	".zip",
 
-	"/about/more",
-	"/actopms",
 	"/admin.zip",
 	"/administrator.zip",
 	"/allowurl.txt",
-	"/app",
-	"/aspera/",
-	"/aspx/",
 	"/@fs/", // Vite filesystem access. Soft, because an application's own namespace may start with "@"
-	"/aws_credentials",
 	"/awsconfig.json",
+	".config",
+	"/database.sql",
+	"/db-admin.php",
+	"/.DS_Store",
+	"/dump.sql",
+	"/.gits",
+	"/lkk_ch.js",
+	"/sendgrid.env",
+	"/twint_ch.js",
+	"/win.ini",
+	"/ws-config.json",
+}
+
+// SuspiciousFullPaths are not preemptively blocked, but count towards a client's score if a request
+// whose WHOLE path equals one of them (ignoring a trailing slash) returns a 404 error.
+var SuspiciousFullPaths = []string{
+	"/about/more",
+	"/actopms",
+	"/app",
+	"/aspera",
+	"/aspx",
+	"/aws_credentials",
 	"/backup",
 	"/backups",
 	"/bc",
@@ -96,44 +112,33 @@ var SuspiciousPaths = []string{
 	"/blog",
 	"/ckeditor",
 	"/config",
-	".config",
 	"/credentials",
-	"/database.sql",
 	"/db",
 	"/dbadmin",
 	"/db-admin",
-	"/db-admin.php",
-	"/.DS_Store",
-	"/dump.sql",
 	"/env",
-	"/FCKeditor/",
-	"/.gits",
+	"/FCKeditor",
 	"/info",
 	"/infos",
-	"/includ",
 	"/include",
-	"/lkk_ch.js",
+	"/includes",
 	"/main",
-	"/mcp", // MCP endpoint probe. Soft, because it is short and an application may want the route
+	"/mcp", // MCP endpoint probe
 	"/new",
 	"/old",
 	"/pbhome",
 	"/phobome",
 	"/phpunit",
-	"/Public/",
+	"/Public",
 	"/renderers",
-	"/rsc", // React Server Components probe. Soft, because it is short and an application may want the route
-	"/sendgrid.env",
-	"/static/",
+	"/rsc", // React Server Components probe
+	"/static",
 	"/temp",
 	"/test",
-	"/twint_ch.js",
 	"/Ueditor",
 	"/ueditor",
 	"/wap",
-	"/win.ini",
 	"/wordpress",
 	"/workflow",
 	"/wp",
-	"/ws-config.json",
 }

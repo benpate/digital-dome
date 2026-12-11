@@ -2,6 +2,7 @@ package dome
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/benpate/derp"
@@ -83,7 +84,7 @@ func TestSuspiciousPaths_ArchivesAreSoftBlocked(t *testing.T) {
 }
 
 // TestSuspiciousPaths_ViteAndMCPAreSoftBlocked asserts that "/@fs/", "/mcp", and "/rsc" are allowed
-// through and matched by the soft-block list.
+// through and matched by the soft-block lists.
 func TestSuspiciousPaths_ViteAndMCPAreSoftBlocked(t *testing.T) {
 
 	dome := New(RemoteAddr)
@@ -91,30 +92,119 @@ func TestSuspiciousPaths_ViteAndMCPAreSoftBlocked(t *testing.T) {
 
 	// "/@fs/" cannot be hard-blocked where the application's own namespace starts with "@",
 	// and "/mcp" and "/rsc" are short enough that the application may want the route itself.
-	for _, path := range []string{"/@fs/app/rootkey.csv", "/mcp", "/rsc"} {
+	for _, path := range []string{"/@fs/app/rootkey.csv", "/mcp", "/rsc", "/rsc/"} {
 		require.Nil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
-		require.True(t, dome.softBlockedPaths.Contains([]byte(path)), path)
+		require.True(t, dome.isSoftBlockedPath(path), path)
 	}
 }
 
-// TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes asserts that "/rsc" does not match an actor
-// path such as "/@rsc".
+// TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes asserts that a short full-path entry such as
+// "/rsc" matches only the whole path, never an actor path or a longer route.
 func TestSuspiciousPaths_ShortNamesDoNotCaptureRealRoutes(t *testing.T) {
 
 	dome := New(RemoteAddr)
 	t.Cleanup(dome.Close)
 
-	// A short soft signature matches as a SUBSTRING. "/rsc" must not capture the
-	// application's own actor namespace, which is the realistic collision: an actor
-	// path puts "@" between the slash and the handle, so "/@rsc" cannot match.
-	for _, path := range []string{"/@rsc", "/@rsc/pub/inbox"} {
+	for _, path := range []string{"/@rsc", "/@rsc/pub/inbox", "/rsc-guide", "/rsc/guide", "/guide/rsc"} {
 		require.Nil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
-		require.False(t, dome.softBlockedPaths.Contains([]byte(path)), path)
+		require.False(t, dome.isSoftBlockedPath(path), path)
+	}
+}
+
+// TestSuspiciousPaths_DeadLinksAreNotScored asserts that a 404 on an ordinary page whose path merely
+// contains a suspicious word keeps its 404 and never counts against the client (BUG-006097).
+func TestSuspiciousPaths_DeadLinksAreNotScored(t *testing.T) {
+
+	paths := []string{
+		"/blog-archive",
+		"/blog/dead-post",
+		"/newsletter-2025",
+		"/@me/newsfeed/no-such-action",
+		"/old-posts/x",
+		"/maintenance",
+		"/information",
+		"/testimonials",
+		"/temperature",
+		"/configure",
+		"/environment",
+		"/workflows",
+		"/dbz",
+		"/bcd",
+		"/wpa",
+		"/apple",
+		"/api/v1/apps",
+		"/@me/inbox/main-folder",
+		"/static/site.css",
 	}
 
-	// What it DOES capture, stated so nobody is surprised: a top-level route whose
-	// own name starts with "rsc". Soft rather than hard precisely because of this.
-	require.True(t, dome.softBlockedPaths.Contains([]byte("/rsc-guide")))
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+
+			dome := New(RemoteAddr)
+			t.Cleanup(dome.Close)
+
+			result := dome.HandleError(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678"), derp.NotFound("test", "not found"))
+			require.Equal(t, http.StatusNotFound, derp.ErrorCode(result))
+
+			_, counted := dome.blockedIPs.Get("1.2.3.4")
+			require.False(t, counted)
+		})
+	}
+}
+
+// TestSuspiciousPaths_ProbesAreScored asserts that a 404 on a scanner's probe still comes back as a
+// 403 and counts against the client.
+func TestSuspiciousPaths_ProbesAreScored(t *testing.T) {
+
+	paths := []string{
+		"/blog",
+		"/blog/",
+		"/new",
+		"/backup",
+		"/db/",
+		"/wp",
+		"/about/more",
+		"/backup/site.zip",
+		"/site.zip",
+		"/x/.DS_Store",
+		"/@fs/etc/passwd",
+		"/web.config",
+	}
+
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+
+			dome := New(RemoteAddr)
+			t.Cleanup(dome.Close)
+
+			result := dome.HandleError(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678"), derp.NotFound("test", "not found"))
+			require.Equal(t, http.StatusForbidden, derp.ErrorCode(result))
+
+			count, _ := dome.blockedIPs.Get("1.2.3.4")
+			require.Equal(t, 1, count)
+		})
+	}
+}
+
+// TestSuspiciousPaths_PartialEntriesCannotBePageNames asserts that every partial-path entry contains
+// a dot or starts with "/@", so it cannot sit inside an ordinary page name.
+func TestSuspiciousPaths_PartialEntriesCannotBePageNames(t *testing.T) {
+
+	// A plain word matched anywhere scores every dead link that contains it (BUG-006097).
+	// Plain words belong in SuspiciousFullPaths.
+	for _, path := range SuspiciousPaths {
+		require.True(t, strings.Contains(path, ".") || strings.HasPrefix(path, "/@"), path)
+	}
+}
+
+// TestSuspiciousFullPaths_AreWellFormed asserts that every full-path entry starts with a slash and
+// does not end with one, so it can match a request path.
+func TestSuspiciousFullPaths_AreWellFormed(t *testing.T) {
+
+	for _, path := range SuspiciousFullPaths {
+		require.True(t, strings.HasPrefix(path, "/"), path)
+		require.False(t, strings.HasSuffix(path, "/"), path)
+	}
 }
 
 // TestBlockedPaths_WebShellProbes asserts that ALFA TEaM Shell probes are refused under any path prefix.

@@ -210,3 +210,13 @@ func TestGetTTL(t *testing.T) {
 	verify(60, 2*time.Hour)
 	verify(1000, 2*time.Hour)
 }
+
+// TestTrimTrailingSlash asserts that one trailing slash is removed, and the root path is left alone.
+func TestTrimTrailingSlash(t *testing.T) {
+
+	require.Equal(t, "/", trimTrailingSlash("/"))
+	require.Equal(t, "", trimTrailingSlash(""))
+	require.Equal(t, "/blog", trimTrailingSlash("/blog"))
+	require.Equal(t, "/blog", trimTrailingSlash("/blog/"))
+	require.Equal(t, "/blog/", trimTrailingSlash("/blog//"))
+}

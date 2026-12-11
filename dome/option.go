@@ -50,13 +50,28 @@ func BlockUserAgents(blockedAgents ...string) Option {
  * Blocking Known Paths
  ******************************************/
 
-// SoftBlockPaths is a dome.Option that soft blocks the provided paths.
+// SoftBlockPaths is a dome.Option that soft blocks every request path that contains one of
+// the provided paths.
 func SoftBlockPaths(paths ...string) Option {
 	return func(d *Dome) {
 
 		// Soft-blocked requests are allowed through, but count against the client's
 		// score if the request returns a 404 (Not Found) error.
 		d.softBlockedPaths = ahocorasick.NewStringMatcher(paths)
+	}
+}
+
+// SoftBlockFullPaths is a dome.Option that soft blocks every request path that equals one of
+// the provided paths, ignoring a trailing slash.
+func SoftBlockFullPaths(paths ...string) Option {
+	return func(d *Dome) {
+
+		// Store each path without its trailing slash, the same way requests are compared
+		d.softBlockedFullPaths = make(map[string]struct{}, len(paths))
+
+		for _, path := range paths {
+			d.softBlockedFullPaths[trimTrailingSlash(path)] = struct{}{}
+		}
 	}
 }
 

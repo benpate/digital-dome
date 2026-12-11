@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/benpate/derp"
@@ -85,4 +86,14 @@ func getTTL(count int) time.Duration {
 	default:
 		return 2 * time.Hour
 	}
+}
+
+// trimTrailingSlash returns the path without one trailing slash, leaving the root path "/" alone.
+func trimTrailingSlash(path string) string {
+
+	if len(path) > 1 {
+		return strings.TrimSuffix(path, "/")
+	}
+
+	return path
 }

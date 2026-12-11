@@ -143,6 +143,33 @@ func TestSoftBlockPaths(t *testing.T) {
 	require.False(t, dome.softBlockedPaths.Contains([]byte("/welcome")))
 }
 
+// TestSoftBlockFullPaths asserts that a full path matches only the whole request path, with or
+// without a trailing slash.
+func TestSoftBlockFullPaths(t *testing.T) {
+
+	dome := New(RemoteAddr, SoftBlockPaths(), SoftBlockFullPaths("/maybe", "/suspicious/"))
+	t.Cleanup(dome.Close)
+
+	require.True(t, dome.isSoftBlockedPath("/maybe"))
+	require.True(t, dome.isSoftBlockedPath("/maybe/"))
+	require.True(t, dome.isSoftBlockedPath("/suspicious"))
+	require.True(t, dome.isSoftBlockedPath("/suspicious/"))
+	require.False(t, dome.isSoftBlockedPath("/maybe-not"))
+	require.False(t, dome.isSoftBlockedPath("/maybe/not"))
+	require.False(t, dome.isSoftBlockedPath("/x/maybe"))
+	require.False(t, dome.isSoftBlockedPath("/"))
+}
+
+// TestSoftBlockFullPaths_Empty asserts that an empty list soft blocks nothing.
+func TestSoftBlockFullPaths_Empty(t *testing.T) {
+
+	dome := New(RemoteAddr, SoftBlockPaths(), SoftBlockFullPaths())
+	t.Cleanup(dome.Close)
+
+	require.False(t, dome.isSoftBlockedPath("/blog"))
+	require.False(t, dome.isSoftBlockedPath("/"))
+}
+
 /******************************************
  * Block Query Parameter Options
  ******************************************/

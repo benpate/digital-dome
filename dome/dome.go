@@ -28,6 +28,7 @@ type Dome struct {
 	blockedUserAgents     *ahocorasick.Matcher
 	blockedPaths          *ahocorasick.Matcher
 	softBlockedPaths      *ahocorasick.Matcher
+	softBlockedFullPaths  map[string]struct{}
 	blockedQueryParams    []string
 	blockedRequestHeaders []string
 	blockedIPs            otter.CacheWithVariableTTL[string, int]
@@ -56,6 +57,7 @@ func New(clientIP ClientIPResolver, options ...Option) *Dome {
 		BlockKnownBadBots(),
 		BlockPaths(BlockedPaths...),
 		SoftBlockPaths(SuspiciousPaths...),
+		SoftBlockFullPaths(SuspiciousFullPaths...),
 		BlockQueryParams(BlockedQueryParams...),
 		BlockRequestHeaders(BlockedRequestHeaders...),
 		BlockStatusCodes(http.StatusForbidden),
@@ -173,15 +175,13 @@ func (dome *Dome) HandleError(request *http.Request, err error) error {
 	if slices.Contains(dome.blockStatusCodes, statusCode) {
 		block = true
 
-	} else if dome.softBlockedPaths != nil {
+	} else if statusCode == http.StatusNotFound {
 
 		// Only a 404 says the application does not serve this path. A 401 or a 400 comes from
 		// a route that exists, so it reaches the application's own error handling unchanged.
-		if statusCode == http.StatusNotFound {
-			if path := request.URL.Path; dome.softBlockedPaths.Contains([]byte(path)) {
-				err = derp.Forbidden(location, "Path is blocked", path, err)
-				block = true
-			}
+		if path := request.URL.Path; dome.isSoftBlockedPath(path) {
+			err = derp.Forbidden(location, "Path is blocked", path, err)
+			block = true
 		}
 	}
 
@@ -191,6 +191,24 @@ func (dome *Dome) HandleError(request *http.Request, err error) error {
 	}
 
 	return err
+}
+
+// isSoftBlockedPath returns TRUE if the path equals a soft-blocked full path, or contains a
+// soft-blocked partial path.
+func (dome *Dome) isSoftBlockedPath(path string) bool {
+
+	// Match the whole path, ignoring a trailing slash
+	if _, exists := dome.softBlockedFullPaths[trimTrailingSlash(path)]; exists {
+		return true
+	}
+
+	// Match a partial path anywhere in the path
+	if dome.softBlockedPaths != nil {
+		return dome.softBlockedPaths.Contains([]byte(path))
+	}
+
+	// Nothing to see here
+	return false
 }
 
 // Block records one abuse event against the request's client IP, pushing that IP
