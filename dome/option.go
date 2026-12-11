@@ -2,7 +2,6 @@ package dome
 
 import (
 	"net/textproto"
-	"slices"
 	"strings"
 
 	"github.com/benpate/data"
@@ -32,17 +31,7 @@ func BlockUserAgents(blockedAgents ...string) Option {
 	return func(d *Dome) {
 
 		// Store each entry once, in lower case. VerifyRequest lowers the User-Agent to match.
-		lowered := make([]string, 0, len(blockedAgents))
-
-		for _, agent := range blockedAgents {
-			agent = strings.ToLower(agent)
-
-			if !slices.Contains(lowered, agent) {
-				lowered = append(lowered, agent)
-			}
-		}
-
-		d.blockedUserAgents = ahocorasick.NewStringMatcher(lowered)
+		d.blockedUserAgents = ahocorasick.NewStringMatcher(lowerUnique(blockedAgents))
 	}
 }
 
@@ -51,36 +40,37 @@ func BlockUserAgents(blockedAgents ...string) Option {
  ******************************************/
 
 // SoftBlockPaths is a dome.Option that soft blocks every request path that contains one of
-// the provided paths.
+// the provided paths, in any letter case.
 func SoftBlockPaths(paths ...string) Option {
 	return func(d *Dome) {
 
 		// Soft-blocked requests are allowed through, but count against the client's
 		// score if the request returns a 404 (Not Found) error.
-		d.softBlockedPaths = ahocorasick.NewStringMatcher(paths)
+		d.softBlockedPaths = ahocorasick.NewStringMatcher(lowerUnique(paths))
 	}
 }
 
 // SoftBlockFullPaths is a dome.Option that soft blocks every request path that equals one of
-// the provided paths, ignoring a trailing slash.
+// the provided paths, ignoring a trailing slash and letter case.
 func SoftBlockFullPaths(paths ...string) Option {
 	return func(d *Dome) {
 
-		// Store each path without its trailing slash, the same way requests are compared
+		// Store each path in lower case, without its trailing slash, the same way requests are compared
 		d.softBlockedFullPaths = make(map[string]struct{}, len(paths))
 
 		for _, path := range paths {
-			d.softBlockedFullPaths[trimTrailingSlash(path)] = struct{}{}
+			d.softBlockedFullPaths[trimTrailingSlash(strings.ToLower(path))] = struct{}{}
 		}
 	}
 }
 
-// BlockPaths is a dome.Option that blocks the provided paths.
+// BlockPaths is a dome.Option that blocks every request path that contains one of the provided
+// paths, in any letter case.
 func BlockPaths(paths ...string) Option {
 	return func(d *Dome) {
 
 		// These requests never reach the application server, and count against the client's score.
-		d.blockedPaths = ahocorasick.NewStringMatcher(paths)
+		d.blockedPaths = ahocorasick.NewStringMatcher(lowerUnique(paths))
 	}
 }
 

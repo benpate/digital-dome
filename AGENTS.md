@@ -16,7 +16,7 @@ A small web application firewall: [dome](dome) holds the engine (`dome.New(clien
 
 - **`With()` is setup-only.** It swaps matchers and the cache with no synchronization; calling it once requests are in flight races with `VerifyRequest`/`HandleError`. Configure at startup, then leave the Dome alone.
 
-- **User-Agent matching ignores letter case; path matching does not.** `BlockUserAgents` stores each entry in lower case and `VerifyRequest` lowers the request's User-Agent, because operators do not agree on spelling: the list once held `FacebookExternalHit` while Facebook sends `facebookexternalhit`, so the entry never matched. The cost is that a short entry can land inside an ordinary word. `oBot` matched the `robots` in Slack's link-preview User-Agent, and is now anchored as `; oBot`. Anything that reads `blockedUserAgents` directly, tests included, must pass lower case. `TestUserAgents_RealClientsAreAllowed` holds the browsers, fediverse servers, feed readers, and link previews that must stay allowed; add to it before adding a short entry.
+- **User-Agent and path matching both ignore letter case.** Every matcher stores its entries in lower case through `lowerUnique`, and `VerifyRequest` and `isSoftBlockedPath` lower the request's User-Agent or path. A path also has each run of slashes collapsed (`matchablePath`), because scanners pad probes as `//blog` or `///system///console`, which a full-path entry would otherwise never equal. Scanners vary case freely (`/HNAP1/`, `/WEB-INF/`, `/Autodiscover/`), and `TestPaths_BuiltInListsAreLowerCase` keeps the built-in lists written the way they match. For User-Agents, operators do not agree on spelling: the list once held `FacebookExternalHit` while Facebook sends `facebookexternalhit`, so the entry never matched. The cost is that a short entry can land inside an ordinary word. `oBot` matched the `robots` in Slack's link-preview User-Agent, and is now anchored as `; oBot`. Anything that reads a matcher directly, tests included, must pass lower case. `TestUserAgents_RealClientsAreAllowed` holds the browsers, fediverse servers, feed readers, and link previews that must stay allowed; add to it before adding a short entry.
 
 - **Some AI agent names are left out of `KnownAIBots` because they are ordinary words.** ai.robots.txt lists `Code`, `Dot`, `Spider`, `Operator`, `Muse`, `Trae`, `Instinct`, `LCC`, and `nbot`. Matched as substrings in any letter case they would block real clients: `nbot` sits inside `LinkedInBot`, and `code` inside `Xcode`. `FacebookBot` and `FacebookExternalHit` are commented out on purpose, to keep link previews on Facebook.
 
@@ -41,3 +41,19 @@ A small web application firewall: [dome](dome) holds the engine (`dome.New(clien
 - **An empty `User-Agent` is always rejected and `New(nil)` panics — both by design.** There is no option to allow UA-less requests, and the `ClientIPResolver` is a required first argument because a Dome without a client-IP strategy is meaningless.
 
 - **`incrementBlockCount` takes a sharded mutex because otter has no atomic update.** The read-modify-write under the shard lock is what keeps concurrent errors from one IP from losing increments — do not "simplify" it to a bare `Get`+`Set`.
+
+## Sources for the path lists
+
+Last checked 2026-12-10. Check them again before tagging a new release, and update this date.
+
+<!--
+- CrowdSec sensitive files: https://hub-data.crowdsec.net/web/sensitive_data.txt
+- CrowdSec admin interfaces: https://hub-data.crowdsec.net/web/admin_interfaces.txt
+- CrowdSec trending CVE paths: https://hub-data.crowdsec.net/web/trendy_cves_uris.json
+- CrowdSec web-shell names: https://hub-data.crowdsec.net/web/backdoors.txt
+- OWASP Core Rule Set restricted files: https://github.com/coreruleset/coreruleset/blob/main/rules/restricted-files.data
+- SANS DShield honeypot data: https://isc.sans.edu/
+- Emissary's own DigitalDome log (404s by path), queried through derp-triage's connection: the whole collection, 1,109,617 records, 2026-08-27 to 2026-12-11
+-->
+
+- **Take a public list's entries one at a time, never whole.** The Core Rule Set flags about 150 `config.*` names; one served by a theme would be hard-blocked, the way `/config.json` already is. A plain word goes in `SuspiciousFullPaths`, and a hard entry must not be something the host could serve.

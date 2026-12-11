@@ -105,9 +105,9 @@ func (dome *Dome) VerifyRequest(request *http.Request) error {
 		}
 	}
 
-	// RULE: Block paths that match the blocklist
+	// RULE: Block paths that match the blocklist, in any letter case and however many slashes
 	if dome.blockedPaths != nil {
-		if path := request.URL.Path; dome.blockedPaths.Contains([]byte(path)) {
+		if path := request.URL.Path; dome.blockedPaths.Contains([]byte(matchablePath(path))) {
 			return derp.Forbidden(location, "Path is blocked", path)
 		}
 	}
@@ -194,8 +194,11 @@ func (dome *Dome) HandleError(request *http.Request, err error) error {
 }
 
 // isSoftBlockedPath returns TRUE if the path equals a soft-blocked full path, or contains a
-// soft-blocked partial path.
+// soft-blocked partial path, in any letter case and however many slashes.
 func (dome *Dome) isSoftBlockedPath(path string) bool {
+
+	// Both lists are stored in lower case, and scanners pad paths with slashes ("//blog")
+	path = matchablePath(path)
 
 	// Match the whole path, ignoring a trailing slash
 	if _, exists := dome.softBlockedFullPaths[trimTrailingSlash(path)]; exists {

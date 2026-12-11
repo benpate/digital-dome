@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -96,4 +97,46 @@ func trimTrailingSlash(path string) string {
 	}
 
 	return path
+}
+
+// lowerUnique returns each value once, in lower case, in the order it first appears.
+func lowerUnique(values []string) []string {
+
+	result := make([]string, 0, len(values))
+
+	for _, value := range values {
+		value = strings.ToLower(value)
+
+		if !slices.Contains(result, value) {
+			result = append(result, value)
+		}
+	}
+
+	return result
+}
+
+// matchablePath returns the path in lower case, with each run of slashes collapsed into one.
+func matchablePath(path string) string {
+
+	path = strings.ToLower(path)
+
+	// Most paths have no doubled slash, so skip the copy
+	if !strings.Contains(path, "//") {
+		return path
+	}
+
+	var result strings.Builder
+	result.Grow(len(path))
+
+	for index := 0; index < len(path); index++ {
+
+		// Skip a slash that follows another slash
+		if path[index] == '/' && index > 0 && path[index-1] == '/' {
+			continue
+		}
+
+		result.WriteByte(path[index])
+	}
+
+	return result.String()
 }

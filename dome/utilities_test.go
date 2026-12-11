@@ -220,3 +220,22 @@ func TestTrimTrailingSlash(t *testing.T) {
 	require.Equal(t, "/blog", trimTrailingSlash("/blog/"))
 	require.Equal(t, "/blog/", trimTrailingSlash("/blog//"))
 }
+
+// TestLowerUnique asserts that values are lowered and de-duplicated, keeping the first order.
+func TestLowerUnique(t *testing.T) {
+
+	require.Equal(t, []string{"/ueditor", "/a"}, lowerUnique([]string{"/Ueditor", "/ueditor", "/A", "/a"}))
+	require.Equal(t, []string{}, lowerUnique(nil))
+}
+
+// TestMatchablePath asserts that a path is lowered and each run of slashes collapses into one.
+func TestMatchablePath(t *testing.T) {
+
+	require.Equal(t, "/blog", matchablePath("/Blog"))
+	require.Equal(t, "/blog", matchablePath("//blog"))
+	require.Equal(t, "/system/console/bundles", matchablePath("///System///console///bundles"))
+	require.Equal(t, "/a/b/", matchablePath("/a//b//"))
+	require.Equal(t, "/", matchablePath("//"))
+	require.Equal(t, "", matchablePath(""))
+	require.Equal(t, "a/b", matchablePath("a//b"))
+}
