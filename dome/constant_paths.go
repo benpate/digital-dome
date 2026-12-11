@@ -8,7 +8,7 @@ var BlockedPaths = []string{
 	"/.aws.yml",               // AWS configuration file
 	"/.env",                   // System Environment file
 	"/.cgi-bin",               // CGI directory
-	"/cgi-bin",                // CGI directory: /cgi-bin/luci/;stok=/locale (OpenWrt routers)
+	"/cgi-bin/",               // CGI directory: /cgi-bin/luci/;stok=/locale (OpenWrt routers)
 	".cgi",                    // CGI scripts: login.cgi, swarm.cgi, send_order.cgi (router and camera logins)
 	"/.codex/",                // OpenAI Codex CLI credentials: /home/.codex/auth.json
 	"/.git",                   // Git repository, plus .gitignore, .gitconfig, .git-credentials
@@ -81,7 +81,7 @@ var BlockedPaths = []string{
 	"/developmentserver/metadatauploader", // CVE-2025-31324 (SAP NetWeaver)
 	"/global-protect/",                    // CVE-2024-3400 (Palo Alto GlobalProtect)
 	"/goanywhere/",                        // CVE-2023-0669, CVE-2024-0204 (Fortra GoAnywhere)
-	"/hnap1",                              // D-Link Home Network Administration Protocol
+	"/hnap1/",                             // D-Link Home Network Administration Protocol
 	"/mgmt/tm/",                           // CVE-2022-1388 (F5 BIG-IP)
 	"/mifs/",                              // Ivanti Endpoint Manager Mobile
 	"/remote/fgt_lang",                    // CVE-2018-13379 (Fortinet SSL VPN)
@@ -89,12 +89,12 @@ var BlockedPaths = []string{
 
 	// Database and search consoles
 	"/_snapshot/", // Elasticsearch snapshot API
-	"/phpmyadmin",
+	"/phpmyadmin/",
 	"/solr/admin/",
 
 	// File upload and file manager plugins
 	"/file-manager/initialize",
-	"jquery-file-upload", // CVE-2018-9206 (blueimp jQuery File Upload)
+	"/jquery-file-upload/", // CVE-2018-9206 (blueimp jQuery File Upload)
 	"jquery.filer/",
 	"/laravel-filemanager/",
 	"/server/php", // jQuery File Upload's PHP handler, under any plugin folder
@@ -202,6 +202,7 @@ var SuspiciousFullPaths = []string{
 	"/bk",
 	"/bkp",
 	"/blog",
+	"/cgi-bin",
 	"/ckeditor",
 	"/config",
 	"/console", // Oracle WebLogic console
@@ -212,6 +213,7 @@ var SuspiciousFullPaths = []string{
 	"/dockerfile",
 	"/env",
 	"/fckeditor",
+	"/hnap1",
 	"/info",
 	"/infos",
 	"/include",
@@ -224,6 +226,7 @@ var SuspiciousFullPaths = []string{
 	"/owa", // Outlook Web Access
 	"/pbhome",
 	"/phobome",
+	"/phpmyadmin",
 	"/phpunit",
 	"/pma", // phpMyAdmin
 	"/public",

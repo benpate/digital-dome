@@ -282,8 +282,30 @@ func TestBlockedPaths_RealPagesAreAllowed(t *testing.T) {
 	dome := New(RemoteAddr)
 	t.Cleanup(dome.Close)
 
-	for _, path := range []string{"/kubecon-2026", "/kube-notes/post", "/remote", "/console-games", "/owa-trip"} {
+	paths := []string{
+		"/kubecon-2026", "/kube-notes/post", "/remote", "/console-games", "/owa-trip",
+		"/jquery-file-upload-tutorial", "/phpmyadmin-tips", "/cgi-bin-explained", "/hnap1-vulnerability",
+		"/cgi-bin", "/hnap1", "/phpmyadmin",
+	}
+
+	for _, path := range paths {
 		require.Nil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
+	}
+}
+
+// TestSuspiciousFullPaths_BareProbeNames asserts that a probe name without its trailing slash still
+// counts a 404, while a page name that starts with it does not.
+func TestSuspiciousFullPaths_BareProbeNames(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"/cgi-bin", "/HNAP1", "/phpMyAdmin", "/phpmyadmin/"} {
+		require.True(t, dome.isSoftBlockedPath(path), path)
+	}
+
+	for _, path := range []string{"/cgi-bin-explained", "/hnap1-vulnerability", "/phpmyadmin-tips"} {
+		require.False(t, dome.isSoftBlockedPath(path), path)
 	}
 }
 
