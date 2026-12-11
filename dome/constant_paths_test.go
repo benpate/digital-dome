@@ -229,3 +229,153 @@ func TestBlockedPaths_WebShellProbes(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, derp.ErrorCode(err), path)
 	}
 }
+
+// TestBlockedPaths_PublicLists asserts that a sample from each public scanner list is refused
+// before it reaches the application.
+func TestBlockedPaths_PublicLists(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	paths := []string{
+		"/cgi-bin/luci/;stok=/locale",
+		"/.git",
+		"/.gitignore",
+		"/.git-credentials",
+		"/.svn/entries",
+		"/.hg/store",
+		"/.kube/config",
+		"/.ssh/id_rsa",
+		"/.htaccess",
+		"/.docker/config.json",
+		"/config/secrets.yml",
+		"/wp-config.bak",
+		"/.claude/settings.json",
+		"/.cursor/mcp.json",
+		"/.mcp.json",
+		"/home/claude_desktop_config.json",
+		"/etc/passwd",
+		"/proc/self/environ",
+		"/c/win.ini",
+		"/cmd.jsp",
+		"/web-inf/web.xml",
+		"/+cscoe+/logon.html",
+		"/autodiscover/autodiscover.xml",
+		"/global-protect/login.esp",
+		"/mgmt/tm/util/bash",
+		"/remote/fgt_lang",
+		"/phpmyadmin/",
+		"/solr/admin/info/system",
+	}
+
+	for _, path := range paths {
+		err := dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678"))
+		require.NotNil(t, err, path)
+		require.Equal(t, http.StatusForbidden, derp.ErrorCode(err), path)
+	}
+}
+
+// TestBlockedPaths_RealPagesAreAllowed asserts that hard-blocked entries do not capture ordinary
+// page names that merely start with the same letters.
+func TestBlockedPaths_RealPagesAreAllowed(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"/kubecon-2026", "/kube-notes/post", "/remote", "/console-games", "/owa-trip"} {
+		require.Nil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
+	}
+}
+
+// TestBlockedPaths_AnyLetterCase asserts that a hard-blocked path is refused however the request
+// spells its letter case.
+func TestBlockedPaths_AnyLetterCase(t *testing.T) {
+
+	dome := New(RemoteAddr, BlockPaths("/HNAP1", "/web-inf/"))
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"/HNAP1/", "/hnap1/", "/HNap1", "/WEB-INF/web.xml", "/Web-Inf/"} {
+		require.NotNil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
+	}
+}
+
+// TestSuspiciousPaths_AnyLetterCase asserts that both soft-block lists match however the request
+// or the list entry spells its letter case.
+func TestSuspiciousPaths_AnyLetterCase(t *testing.T) {
+
+	dome := New(RemoteAddr, SoftBlockPaths("/.DS_Store"), SoftBlockFullPaths("/Blog"))
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"/x/.DS_Store", "/x/.ds_store", "/BLOG", "/blog/", "/Blog"} {
+		require.True(t, dome.isSoftBlockedPath(path), path)
+	}
+
+	require.False(t, dome.isSoftBlockedPath("/BLOG-archive"))
+}
+
+// TestPaths_BuiltInListsAreLowerCase asserts that every built-in path is written the way it is
+// matched, in lower case.
+func TestPaths_BuiltInListsAreLowerCase(t *testing.T) {
+
+	for _, list := range [][]string{BlockedPaths, SuspiciousPaths, SuspiciousFullPaths} {
+		for _, path := range list {
+			require.Equal(t, strings.ToLower(path), path)
+		}
+	}
+}
+
+// TestBlockedPaths_ProductionLog asserts that probes seen in Emissary's production log are refused
+// before they reach the application, with or without padded slashes.
+func TestBlockedPaths_ProductionLog(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	paths := []string{
+		"//plugins/js/jquery-file-upload/server/php",
+		"//assets/plugins/jQuery-File-Upload/server/php",
+		"//admin/galerie/server/php",
+		"//assets/vendor/jquery.filer/php/readme.txt",
+		"//vendor/laravel-filemanager/js/script.js",
+		"//file-manager/initialize",
+		"/register/livewire/update",
+		"/_snapshot/test",
+		"/api/experimental/dags/example_trigger_target_dag/dag_runs",
+		"///system///console///bundles",
+		"/user.action",
+	}
+
+	for _, path := range paths {
+		err := dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678"))
+		require.NotNil(t, err, path)
+		require.Equal(t, http.StatusForbidden, derp.ErrorCode(err), path)
+	}
+}
+
+// TestSuspiciousPaths_ProductionLog asserts that soft-blocked probes seen in Emissary's production
+// log are matched, including those padded with extra slashes.
+func TestSuspiciousPaths_ProductionLog(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"//blog", "//wp", "//wordpress", "//blog/", "/home/readme.html", "/wsman", "/soap", "//mcp"} {
+		require.True(t, dome.isSoftBlockedPath(path), path)
+	}
+}
+
+// TestPaths_EmissaryRoutesAreAllowed asserts that new entries do not capture the routes a host
+// application like Emissary serves under the same words.
+func TestPaths_EmissaryRoutesAreAllowed(t *testing.T) {
+
+	dome := New(RemoteAddr)
+	t.Cleanup(dome.Close)
+
+	for _, path := range []string{"/server", "/server/domains", "/system-status", "/@me/inbox", "/actions/edit"} {
+		require.Nil(t, dome.VerifyRequest(newTestRequest("GET", path, "GoodBrowser", "1.2.3.4:5678")), path)
+	}
+
+	for _, path := range []string{"//blog-archive", "//@me//newsfeed", "/soap-recipes"} {
+		require.False(t, dome.isSoftBlockedPath(path), path)
+	}
+}
